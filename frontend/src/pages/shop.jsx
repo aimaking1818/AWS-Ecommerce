@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { ArrowRight, Gamepad2, Headphones, Keyboard, Laptop, Monitor, Smartphone, Usb, Plus } from 'lucide-react'
 import { useResource, useStore } from '../context/store'
 import { Feedback } from '../components/layout'
 import { money } from '../services/api'
-import { useParams } from 'react-router-dom'
 
 const categories = [
   ['Headphones', Headphones], ['Laptops', Laptop], ['Smartphones', Smartphone],

@@ -43,3 +43,11 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now cloudcommerce
+
+%{ if host_log_group != "" ~}
+dnf install -y amazon-cloudwatch-agent
+cat > /opt/cloudcommerce/cloudwatch-agent.json <<'AGENT'
+${replace(host_agent_config, "__EC2_LOG_GROUP__", host_log_group)}
+AGENT
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/cloudcommerce/cloudwatch-agent.json
+%{ endif ~}

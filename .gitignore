@@ -17,3 +17,15 @@ coverage/
 crash.log
 crash.*.log
 artifacts/
+
+# Local TLS material, AWS CLI configuration and backups
+*.key
+*.pem
+*.p12
+*.pfx
+*.dump
+*.backup
+*.sql.gz
+.aws/
+*.s3.tfbackend
+backend.local.tf

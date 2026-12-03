@@ -189,3 +189,26 @@ Terraform was validated and tested with a simulated AWS provider. Deployment req
 ## Batch 3 — AWS application, orders and delivery
 
 The Terraform stages add private EC2 instances with Auto Scaling and a CloudFront-restricted ALB, SQS/Lambda/SNS order processing, and an HTTPS CloudFront distribution serving private S3 assets. Live deployment requires verified AWS identity, account-backed plans and explicit approval for chargeable changes. Start with the [deployment guide](docs/aws-deployment-guide.md), [order recovery procedures](docs/order-processing.md) and [verification log](docs/verification.md).
+
+## Portfolio and verification
+
+CloudCommerce uses React/Vite, Express, PostgreSQL, Docker Compose, Terraform and GitHub Actions. The AWS design routes HTTPS from CloudFront to private S3 content and an ALB-protected, private EC2 Auto Scaling fleet. Orders use RDS, SQS, Lambda and SNS. CloudWatch dashboards, alarms and AWS Budgets are opt-in.
+
+- [Complete architecture and diagram index](docs/architecture-diagrams.md)
+- [AWS deployment and cleanup](docs/aws-deployment-guide.md)
+- [CI/CD, OIDC and rollback](docs/ci-cd.md)
+- [Operational monitoring](docs/monitoring.md) and [security review](docs/security-review.md)
+- [Test report](docs/test-report.md), [recovery exercises](docs/recovery.md) and [cost worksheet](docs/cost-management.md)
+- [Interview preparation](docs/interview-preparation.md) and [resume variants](docs/resume.md)
+
+The app and infrastructure configuration have local test evidence. Live AWS deployment, CloudWatch screenshots, AWS billing and recovery measurements require a provisioned environment. Multi-AZ application subnets alone do not provide high availability with a one-instance fleet, one NAT gateway and single-AZ RDS. Potential future work includes measured multi-AZ recovery, tighter deployment-role separation and a capacity-driven decision about RDS Proxy.
+
+### Local application screenshots
+
+The administrator view contains a synthetic order that was submitted and confirmed by the local worker.
+
+![CloudCommerce desktop storefront](docs/screenshots/storefront.png)
+
+![CloudCommerce administrator dashboard](docs/screenshots/admin.png)
+
+[Mobile storefront screenshot](docs/screenshots/mobile.png)

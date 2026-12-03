@@ -51,5 +51,5 @@ resource "terraform_data" "deployment_requirements" {
 resource "aws_cloudwatch_log_group" "backend" {
   count             = var.enable_compute ? 1 : 0
   name              = "/cloudcommerce/${var.environment}/backend"
-  retention_in_days = 14
+  retention_in_days = var.log_retention_days
 }

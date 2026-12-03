@@ -1,0 +1,53 @@
+name: Deploy lambda
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudcommerce-deployment
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: verify
+    environment: cloudcommerce-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+      FUNCTION_NAME: ${{ vars.ORDER_FUNCTION_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: scripts/aws/build-release.sh "$RUNNER_TEMP/release"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT"
+      - id: upload
+        run: |
+          export CLOUDCOMMERCE_USE_DEFAULT_AWS_CHAIN=true
+          scripts/aws/upload-release.sh "$AWS_ACCOUNT" "$ARTIFACT_BUCKET" "$GITHUB_SHA" "$RUNNER_TEMP/release" > "$RUNNER_TEMP/versions"
+      - run: |
+          version=$(awk '$1 == "orders.zip" {print $2}' "$RUNNER_TEMP/versions")
+          test -n "$version"
+          revision=$(aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --query RevisionId --output text)
+          aws lambda update-function-code --function-name "$FUNCTION_NAME" --revision-id "$revision"             --s3-bucket "$ARTIFACT_BUCKET" --s3-key "releases/$GITHUB_SHA/orders.zip" --s3-object-version "$version" --query 'LastUpdateStatus'
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+          expected=$(sed -n 's/^lambda_sha256_base64=//p' "$RUNNER_TEMP/release/release.txt")
+          actual=$(aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --query CodeSha256 --output text)
+          test "$actual" = "$expected"
+          echo "Verified Lambda package $GITHUB_SHA. Synthetic queue smoke requires separate approval." >> "$GITHUB_STEP_SUMMARY"

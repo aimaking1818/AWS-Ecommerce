@@ -1,0 +1,54 @@
+name: Deploy frontend
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudcommerce-deployment
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: verify
+    environment: cloudcommerce-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+      ASSETS_BUCKET: ${{ vars.ASSETS_BUCKET }}
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+      DISTRIBUTION: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: |
+          npm ci
+          npm run build
+          tar -czf "$RUNNER_TEMP/frontend.tar.gz" -C frontend/dist .
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT"
+      - run: |
+          export CLOUDCOMMERCE_USE_DEFAULT_AWS_CHAIN=true
+          aws s3api put-object --bucket "$ARTIFACT_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT"             --key "releases/$GITHUB_SHA/frontend.tar.gz" --body "$RUNNER_TEMP/frontend.tar.gz"
+          scripts/aws/deploy-frontend.sh "$AWS_ACCOUNT" "$FRONTEND_BUCKET" "$ASSETS_BUCKET" "$RUNNER_TEMP/frontend.tar.gz"
+          invalidation=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION"             --paths /index.html '/images/*' --query 'Invalidation.Id' --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$invalidation"
+          domain=$(aws cloudfront get-distribution --id "$DISTRIBUTION" --query 'Distribution.DomainName' --output text)
+          curl --fail --silent --show-error --max-time 20 "https://$domain/products/1" -o /dev/null
+          curl --fail --silent --show-error --max-time 20 "https://$domain/api/products" -o /dev/null
+          echo "Verified frontend $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

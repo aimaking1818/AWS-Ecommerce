@@ -34,3 +34,22 @@ The managed Docker builder required its trusted proxy CA during npm installation
 | Notification is missing | Check SNS subscription confirmation and topic permissions. Compare logs with `aws_notified_at`. |
 | CloudFront returns 502 | Check origin DNS and the ALB certificate hostname, expiry and HTTPS protocol. |
 | CloudFront S3 access returns 403 | Verify OAC, distribution ARN in the bucket policy, object key and upload. |
+
+## Final operations runbook
+
+| Symptom | Diagnose and resolve | Prevention |
+|---|---|---|
+| EC2 never appeared | Read `aws autoscaling describe-scaling-activities`; check instance quotas, subnet IP space and AMI/instance architecture. Correct the reviewed launch inputs. | Verify AMI and capacity before applying. |
+| User data or Docker failed | Through SSM check `journalctl -u cloudcommerce`, `cloud-init status --long` and `docker ps -a`. Resolve package, checksum or service errors and promote corrected artifacts. | Test pinned releases locally. |
+| AccessDenied or artifact download | Verify `aws sts get-caller-identity`, requested S3 key, expected account, IAM grants and endpoint routes. Restore only the missing project scope. | Keep role and artifact prefix boundaries explicit. |
+| Private EC2 cannot reach SSM or the internet | Check `describe-route-tables`, NAT state, DNS, security-group egress and SSM Agent. | Validate AZ and route configuration. |
+| ALB 502/503 or unhealthy targets | Use `aws elbv2 describe-target-health`, read reason codes and test private `/health` and `/ready`. Recheck container port and SG flow. | Gate refresh with per-target readiness smoke. |
+| CloudFront 403/504 or frontend API failure | Verify behavior path, origin header policy, origin DNS/TLS, distribution status and ALB metrics. Check browser network tab for API status. | Test edge paths with synthetic users before publishing. |
+| Backend 500 | Filter logs by request ID, check error code, deployment SHA and RDS readiness. Restore the known good artifact if the release caused the error. | Keep integration tests and comparable deploy smoke. |
+| RDS timeout, authentication or connection pressure | Inspect SG paths, `/ready`, the correct TLS hostname and secret identifier. Compare `DatabaseConnections` and PostgreSQL `pg_stat_activity`. Fix grants or reduce pool/concurrency after review. | Leave capacity for admin and migrations. |
+| Queue backlog, Lambda timeout or DLQ | Compare queue age, visibility and Lambda duration/throttles. Query order IDs, verify RDS access and correct the cause before targeted redrive. | Retain DLQ evidence and test idempotency locally. |
+| SNS or CloudWatch missing | Check subscription status, alarm history, log streams, agent service and scoped publishing IAM. Avoid manual queue receive during diagnosis. | Confirm approved endpoints and test log routing after rollout. |
+| Terraform lock or replacement | Check operator activity and lineage; review `terraform show` for ForceNew inputs. Pause before force-unlock, replacement or destroy. | Use protected state locking and saved-plan reviews. |
+| OIDC rejected | Verify issuer and audience, environment subject, branch policy and role ARN. Check STS identity before touching release buckets. | Preserve exact trust claims and use protected environments. |
+| ASG refresh failed | Run `describe-instance-refreshes`, compare previous numeric template and inspect candidate health. Follow rollback procedure. | Keep an immutable release version and compatible schema. |
+| Unexpected cost | Check regional EC2/NAT/ALB/RDS hours, public IPv4, logs, metrics, transfers and retained snapshots. Inventory resources before requesting cleanup. | Set reviewed budget notifications and a demo teardown window. |

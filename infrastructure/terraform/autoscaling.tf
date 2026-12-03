@@ -13,16 +13,8 @@ resource "aws_autoscaling_group" "backend" {
     id      = aws_launch_template.backend[0].id
     version = aws_launch_template.backend[0].latest_version
   }
-  instance_refresh {
-    strategy = "Rolling"
-    preferences {
-      min_healthy_percentage = 100
-      max_healthy_percentage = 200
-      instance_warmup        = 180
-    }
-  }
   lifecycle {
-    ignore_changes = [desired_capacity]
+    ignore_changes = [desired_capacity, launch_template[0].version]
   }
   depends_on = [aws_lb_listener.origin, aws_route.application_nat]
 }

@@ -30,3 +30,12 @@ allow_http_origin_lab   = false
 # viewer_domain             = "shop.example.com"
 # viewer_certificate_arn    = "arn:aws:acm:us-east-1:..."
 # Pass origin verification and any approved notification endpoint via protected input.
+
+# Batch 4. Keep deployment and paid monitoring features disabled until reviewed.
+enable_monitoring = false
+enable_host_agent = false
+log_retention_days = 7
+# monitoring_thresholds = { "rds-connections" = 40, "sqs-backlog" = 20 }
+# github_repository = "APPROVED_OWNER/APPROVED_REPOSITORY"
+# existing_github_oidc_provider_arn = "arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com"
+# Supply approved budget amount and notification addresses through private inputs.

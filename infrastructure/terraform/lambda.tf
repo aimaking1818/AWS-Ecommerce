@@ -7,7 +7,7 @@ locals {
 resource "aws_cloudwatch_log_group" "order_processor" {
   count             = var.enable_order_processing ? 1 : 0
   name              = "/aws/lambda/${local.lambda_name}"
-  retention_in_days = 14
+  retention_in_days = var.log_retention_days
 }
 
 resource "aws_lambda_function" "orders" {
@@ -40,6 +40,10 @@ resource "aws_lambda_function" "orders" {
       ORDER_TOPIC_ARN       = aws_sns_topic.orders[0].arn
     }
   }
+  lifecycle {
+    ignore_changes = [s3_key, s3_object_version, source_code_hash]
+  }
+
   depends_on = [terraform_data.deployment_requirements, aws_iam_role_policy.batch3_lambda]
 }
 

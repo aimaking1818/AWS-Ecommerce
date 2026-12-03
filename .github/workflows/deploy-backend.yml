@@ -1,0 +1,53 @@
+name: Deploy backend
+on:
+  workflow_dispatch:
+    inputs:
+      schema_ready:
+        description: Confirm any required private migrations are complete
+        required: true
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: cloudcommerce-deployment
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: inputs.schema_ready && github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: verify
+    environment: cloudcommerce-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+      ASG: ${{ vars.BACKEND_ASG_NAME }}
+      SMOKE_DOCUMENT: ${{ vars.DEPLOYMENT_SMOKE_DOCUMENT_NAME }}
+      TARGET: ${{ vars.BACKEND_TARGET_GROUP_ARN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: scripts/aws/build-release.sh "$RUNNER_TEMP/release"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT"
+      - id: upload
+        run: |
+          export CLOUDCOMMERCE_USE_DEFAULT_AWS_CHAIN=true
+          scripts/aws/upload-release.sh "$AWS_ACCOUNT" "$ARTIFACT_BUCKET" "$GITHUB_SHA" "$RUNNER_TEMP/release" > "$RUNNER_TEMP/versions"
+      - run: |
+          digest=$(sed -n 's/^backend_sha256=//p' "$RUNNER_TEMP/release/release.txt")
+          scripts/aws/promote-backend.sh "$AWS_ACCOUNT" "$ASG" "$TARGET" "$GITHUB_SHA" "$digest" "$SMOKE_DOCUMENT" >> "$GITHUB_STEP_SUMMARY"

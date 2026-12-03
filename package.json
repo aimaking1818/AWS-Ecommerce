@@ -17,9 +17,13 @@
     "build": "npm run build -w frontend",
     "db:migrate": "node scripts/db.js migrate",
     "db:seed": "node scripts/db.js seed",
-    "test": "node --test backend/tests/*.test.js"
+    "test": "node --test backend/tests/*.test.js",
+    "lint": "eslint backend/src backend/tests frontend/src shared workers scripts"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0"
   }
 }

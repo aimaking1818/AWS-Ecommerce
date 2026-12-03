@@ -1,4 +1,5 @@
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns'
+import { errorCode, log } from '../../backend/src/config/logger.js'
 import { loadRuntimeSecrets } from '../../backend/src/aws/secrets.js'
 import { processOrder } from '../../shared/order-processing/processor.js'
 
@@ -31,10 +32,10 @@ async function processMessage(message, transaction, publish) {
       await client.query('UPDATE orders SET aws_notified_at=now() WHERE id=$1', [orderId])
     })
   } catch (error) {
-    console.error(JSON.stringify({ event: 'order.notification_failed', orderId, code: error.name }))
+    log('error', 'order.notification_failed', { orderId, correlationId: message.correlationId, code: errorCode(error) })
     throw error
   }
-  console.log(JSON.stringify({ event: 'order.processed', orderId, status }))
+  log('info', 'order.processed', { orderId, correlationId: message.correlationId, status })
 }
 
 async function getDatabase() {
@@ -51,11 +52,14 @@ export function createHandler(connect, publish) {
     const { transaction } = await connect()
     const batchItemFailures = []
     for (const record of event.Records) {
+      let message
       try {
         if (context.getRemainingTimeInMillis() < 14000) throw new Error('InsufficientTime')
-        await processMessage(JSON.parse(record.body), transaction, publish)
+        message = JSON.parse(record.body)
+        await processMessage(message, transaction, publish)
       } catch (error) {
-        console.error(JSON.stringify({ event: 'order.message_failed', messageId: record.messageId, code: error.code || error.name }))
+        const orderId = /^\d{1,10}$/.test(String(message?.orderId)) ? message.orderId : undefined
+        log('error', 'order.message_failed', { messageId: record.messageId, orderId, code: errorCode(error) })
         batchItemFailures.push({ itemIdentifier: record.messageId })
       }
     }

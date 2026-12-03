@@ -80,3 +80,80 @@
 | 38 | Which ACM regions matter? | A custom CloudFront viewer certificate belongs in us-east-1 and the Mumbai ALB certificate in ap-south-1. |
 | 39 | What still bills after synthetic traffic stops? | EC2, EBS, ALB, NAT, public IPs, RDS, retained storage and secrets can accrue idle costs. |
 | 40 | Why do mocked plans precede live deployment? | They verify declared configuration. The account-backed plan and live tests verify permissions, availability and actual service behavior. |
+
+## Architecture, operations and recovery scenarios
+
+| # | Question | CloudCommerce answer |
+|---:|---|---|
+| 41 | How does the VPC CIDR relate to subnet CIDRs? | Terraform derives non-overlapping subnet CIDRs from the VPC block. Check overlap against connected networks before changing the VPC. |
+| 42 | What makes the ALB subnets public? | Their route table sends default traffic to the internet gateway. An instance still needs a public address to use that path directly. |
+| 43 | Why separate private application subnets from database subnets? | The application tier needs outbound AWS access. The database tier only needs private connectivity with explicitly authorized clients. |
+| 44 | How can an HTTPS request reach a private API? | CloudFront reaches the public ALB, which proxies internally to EC2 on port 3000. |
+| 45 | What does a stateful security group change? | Response traffic to an allowed connection can return without a symmetric rule for the ephemeral port. |
+| 46 | How would an overly restrictive network ACL manifest? | Health checks or database connections could time out despite correct security groups. Check stateless return traffic. |
+| 47 | Why use security groups as references? | Access follows tier membership when instances change IP addresses. |
+| 48 | Why keep public SSH closed? | SSM provides managed access over outbound HTTPS and avoids a publicly exposed SSH listener. |
+| 49 | How do you diagnose a missing SSM managed node? | Check agent status, role attachment, VPC DNS and NAT reachability to SSM. |
+| 50 | Why require IMDSv2? | Token-based metadata requests reduce exposure of the EC2 role credentials to unintended requests. |
+| 51 | How do scopes differ for plan and release roles? | The Terraform operator owns infrastructure and state. The GitHub role owns explicit application deployment operations. |
+| 52 | Why does the database enforce TLS? | It protects credentials and data on the internal path. Verify the exact RDS hostname with the official AWS CA. |
+| 53 | What does RDS storage encryption protect? | Database storage and encrypted snapshots at rest. It does not encrypt a client connection. |
+| 54 | How does an operator investigate stalled migrations? | Check database connectivity and advisory locks, and compare the schema migration table with the reviewed release. |
+| 55 | Why can migrations break rollback? | Old code may require columns or semantics changed by the new schema. Use an expand-and-contract sequence. |
+| 56 | How do you choose connection pool size? | Budget EC2 pools at maximum fleet size, Lambda pools under reserved concurrency, and admin/migration headroom. |
+| 57 | Which RDS metrics diagnose a connection storm? | DatabaseConnections, FreeableMemory and CPU. Compare with Lambda concurrency and app scale. |
+| 58 | What is RPO? | The amount of data that can be lost in a recovery. Measure against known transaction timestamps after restoring a copy. |
+| 59 | What is RTO? | Time to restore the required service, including verification. Start the clock at the agreed incident point. |
+| 60 | Why verify restores into a separate database? | It preserves the live endpoint and lets you compare counts, order state and permissions safely. |
+| 61 | What protects S3 against an accidental public policy? | Block Public Access, owner-enforced object ownership and a CloudFront policy tied to the distribution ARN. |
+| 62 | How does S3 object versioning help rollback? | A release VersionId identifies the exact prior object even if its key has multiple versions. |
+| 63 | Why publish the frontend index last? | It must only reference bundle objects that already exist in the origin bucket. |
+| 64 | What should a deployment invalidate? | Mutable HTML and changed mutable images. Content-hashed bundles need no global invalidation. |
+| 65 | How is the CloudFront origin header protected? | It is sent only to the ALB, checked by a listener rule and restricted in Terraform inputs, state and plan access. |
+| 66 | Why does direct ALB access fail? | The security group restricts sources and the listener rejects a missing or invalid origin verification header. |
+| 67 | Why is a CloudFront 502 different from API 502? | A CloudFront 502 can indicate origin TLS/DNS errors even when the app is healthy. Correlate edge and origin evidence. |
+| 68 | Why not use the RDS master login for the API? | It would give the application schema and administrative rights it does not need. |
+| 69 | What does Secrets Manager provide to EC2? | The restricted database credential and a JWT signing secret shared across backend instances. |
+| 70 | How do you avoid JWT inconsistency during rollout? | Keep all instances on the same approved signing value and plan coordinated credential changes. |
+| 71 | How are API clients prevented from reading a different customer's order? | Authenticated order queries filter by both order ID and the current customer's ID. |
+| 72 | What happens when an idempotency key is reused with new shipping details? | The API rejects the conflicting replay instead of creating another purchase. |
+| 73 | What makes insufficient inventory a business outcome? | The worker commits REJECTED with a reason. Infrastructure retries apply to processing failures, not stock rejection. |
+| 74 | What makes an SQS dispatch ambiguous? | The service may accept the send while the API times out. The database retains the claim until evidence resolves it. |
+| 75 | Why set a DLQ lifetime longer than the source queue? | It keeps failed messages available for investigation after they leave the source queue. |
+| 76 | Why might Lambda Errors undercount SQS record failures? | A partial batch response can succeed at the invocation level while individual records are retried. |
+| 77 | What does a rising oldest-message metric indicate? | A backlog risk even if short-term message counts look modest. Check throttles and database response time. |
+| 78 | What happens if SNS succeeds before the notification marker commits? | A retry may republish the notification. Inventory remains protected by terminal order status. |
+| 79 | Why use a separate infrastructure SNS topic? | Order notifications and infrastructure incidents have different owners and subscription controls. |
+| 80 | How do Logs Insights fields support correlation? | The request ID locates the API entry; the order ID and correlation ID connect it to worker events. |
+| 81 | Why start Insights queries with a small time window? | It reduces scanning cost and returns targeted evidence faster. |
+| 82 | What can EC2 basic metrics tell you without an agent? | CPU and status checks. Host memory and filesystem usage require agent collection. |
+| 83 | Why monitor ELB and target 5xx separately? | ELB errors indicate problems generating or forwarding responses; target 5xx come from the application tier. |
+| 84 | Why use two of three alarm windows? | Sustained signals can page without alerting on a single short-lived spike. |
+| 85 | Should every missing metric trigger an alert? | No. Missing target health can indicate a serious issue, while sparse error counters are common without errors. |
+| 86 | Why use seven-day log retention for the lab? | It bounds retention cost while retaining recent evidence. Adjust before incident or compliance requirements change. |
+| 87 | What is the difference between actual and forecast budget thresholds? | Actual uses billed cost so far; forecast estimates the period's total from available history. |
+| 88 | Why might spending continue after a budget alert? | Notifications can lag, and the budget has no automatic service-stop action. |
+| 89 | What drives cost when this app has no traffic? | Continuous instance, load balancer, NAT, database, public IPv4 and storage charges. |
+| 90 | Which costs persist after deleting application resources? | Retained backup snapshots, versioned S3 content, logs and other separately retained resources can continue billing. |
+| 91 | Why pin application releases to a Git SHA? | Operators can link artifacts to source and identify a reviewed rollback candidate. |
+| 92 | What is Terraform's state lock protecting? | It serializes state writes so concurrent operators don't overwrite each other's changes. |
+| 93 | Why keep downloaded plans private? | They can contain protected origin settings and infrastructure details even when console fields are masked. |
+| 94 | What should you do when Terraform proposes replacement? | Identify the attribute triggering replacement, quantify impact and pause for plan review. |
+| 95 | Why run CI with an isolated PostgreSQL service? | It exercises SQL behavior against real PostgreSQL without needing live credentials or customer data. |
+| 96 | What purpose does GitHub OIDC audience validation serve? | It ensures AWS exchanges a token intended for STS rather than a token issued for another service. |
+| 97 | What does the OIDC subject restrict? | It matches the exact repository and deployment environment. The environment must separately restrict main and reviewers. |
+| 98 | Why gate deployments manually? | Operators can review artifact, schema and account readiness before a live change. |
+| 99 | How do you stop an app promotion from fighting Terraform? | Use a shared operating window and assign ownership of the active deployment pointer to the application release process. |
+| 100 | What can a local load test prove? | It provides measured latency and error evidence for that run. It cannot establish autoscaling, production capacity or availability. |
+
+## Interview walkthroughs
+
+**30 seconds.** CloudCommerce is an electronics storefront with PostgreSQL-backed checkout and asynchronous orders. I can demonstrate the local transaction behavior and explain the Terraform design for a private AWS application tier, queue-driven processing, CloudFront delivery and operational controls. The AWS environment still needs approved provisioning and live verification.
+
+**Two minutes.** Start with viewer HTTPS and the separate S3 and API behaviors in CloudFront. Follow API traffic through the origin-restricted ALB to EC2 and RDS. Explain each subnet and security group. Then trace checkout from a database transaction through SQS, Lambda inventory processing and SNS. End with the GitHub workflow, OIDC trust, CloudWatch signals and one remaining risk such as the single NAT or single-AZ database.
+
+**Five-minute demo.** Spend minute one on the architecture. In minute two show the local customer flow and synthetic checkout. In minute three show the order state in the administrator view and explain the duplicate-delivery test. In minute four review Terraform mock results, private networking and the alert configuration. In minute five show the deployment and rollback procedures, what passed locally, and what live testing would verify.
+
+**Contribution and AI assistance.** Describe which changes you personally configured, reviewed, ran and diagnosed. AI-assisted source generation helped implement and document the demo. Do not imply you manually wrote every file. In an interview, point to the source-controlled configuration and verified test output, distinguish work you performed directly, and explain how you would approve and validate the AWS environment.
+
+**Infrastructure walkthrough.** Identify the two public, two application and two database subnet records, then show route-table associations and tier-to-tier security rules. Explain the pinned, checksum-checked release and how the instance role obtains AWS credentials. Follow the database TLS and restricted roles through processing. Finish with the public edge, OIDC subjects, state locking, alarms, budgets and cleanup boundaries.

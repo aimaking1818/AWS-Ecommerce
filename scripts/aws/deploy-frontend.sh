@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export AWS_PROFILE="${AWS_PROFILE:-cloudcommerce}" AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1
+export AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1
+if [[ "${CLOUDCOMMERCE_USE_DEFAULT_AWS_CHAIN:-false}" == true ]]; then
+  unset AWS_PROFILE
+else
+  export AWS_PROFILE="${AWS_PROFILE:-cloudcommerce}"
+fi
 account=${1:?Expected AWS account ID}
 frontend=${2:?Frontend bucket}
 assets=${3:?Product assets bucket}

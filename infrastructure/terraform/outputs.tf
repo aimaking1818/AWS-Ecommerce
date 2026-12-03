@@ -111,3 +111,11 @@ output "cloudfront_distribution_id" {
 output "cloudfront_domain_name" {
   value = try(aws_cloudfront_distribution.web[0].domain_name, null)
 }
+
+output "infrastructure_dashboard_name" {
+  value = try(aws_cloudwatch_dashboard.infrastructure[0].dashboard_name, null)
+}
+
+output "infrastructure_alert_topic_arn" {
+  value = try(aws_sns_topic.infrastructure[0].arn, null)
+}

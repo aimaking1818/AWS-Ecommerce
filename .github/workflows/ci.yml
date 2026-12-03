@@ -1,0 +1,54 @@
+name: Application CI
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cloudcommerce_test
+          POSTGRES_PASSWORD: isolated-ci-postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      NODE_ENV: test
+      DB_HOST: 127.0.0.1
+      DB_USER: postgres
+      DB_NAME: cloudcommerce_test
+      DB_PASSWORD: isolated-ci-postgres
+      JWT_SECRET: isolated-ci-only-jwt-secret-not-used-elsewhere
+      ADMIN_EMAIL: ci-admin@example.test
+      ADMIN_PASSWORD: isolated-ci-synthetic-admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run db:migrate && npm run db:seed
+      - run: npm test
+      - run: npm run build
+      - run: docker build --tag cloudcommerce-ci --file backend/Dockerfile .
+      - run: npm audit --omit=dev --audit-level=high
+      - run: bash scripts/check-history.sh
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.7
+      - run: |
+          terraform -chdir=infrastructure/terraform init -backend=false -input=false
+          terraform -chdir=infrastructure/terraform validate
