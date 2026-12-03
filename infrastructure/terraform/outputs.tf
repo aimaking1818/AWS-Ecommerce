@@ -71,3 +71,43 @@ output "rds_master_secret_arn" {
   description = "Metadata for the controlled bootstrap role. Runtime roles cannot read it."
   value       = try(aws_db_instance.postgres[0].master_user_secret[0].secret_arn, null)
 }
+
+output "backend_release" {
+  value = var.enable_compute ? var.release_version : null
+}
+
+output "api_alb_dns_name" {
+  value = try(aws_lb.api[0].dns_name, null)
+}
+
+output "api_target_group_arn" {
+  value = try(aws_lb_target_group.api[0].arn, null)
+}
+
+output "backend_asg_name" {
+  value = try(aws_autoscaling_group.backend[0].name, null)
+}
+
+output "order_queue_url" {
+  value = try(aws_sqs_queue.orders[0].url, null)
+}
+
+output "order_dlq_url" {
+  value = try(aws_sqs_queue.orders_dlq[0].url, null)
+}
+
+output "order_function_name" {
+  value = try(aws_lambda_function.orders[0].function_name, null)
+}
+
+output "order_topic_arn" {
+  value = try(aws_sns_topic.orders[0].arn, null)
+}
+
+output "cloudfront_distribution_id" {
+  value = try(aws_cloudfront_distribution.web[0].id, null)
+}
+
+output "cloudfront_domain_name" {
+  value = try(aws_cloudfront_distribution.web[0].domain_name, null)
+}

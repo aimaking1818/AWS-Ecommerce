@@ -19,3 +19,18 @@
 ### Verified fixes in this workspace
 
 The managed Docker builder required its trusted proxy CA during npm installation. Rootless VFS filled its disk while creating containers after the first build. Reusing one backend image, consolidating image layers, and cleaning the task's temporary build cache recovered space without removing the database volume. The final backend image made runtime files readable to its non-root user. The frontend loopback health probe disables the environment's HTTP proxy, and the worker has a database health check so Compose can wait for it. The Compose test used port 18080 because port 8080 is reserved in this cloud environment.
+
+## Batch 3
+
+| Symptom | Check |
+|---|---|
+| Private EC2 absent from SSM | NAT route, instance profile, AL2023 SSM Agent and VPC DNS. |
+| Bootstrap cannot download the release | S3 gateway route, immutable release key, instance role and checksum in cloud-init logs. |
+| `/health` passes but `/ready` fails | RDS security groups, hostname and CA, secret JSON, schema migration and runtime grants. |
+| Targets show unused or unhealthy | Listener target group reference, ALB-to-app security group rule, NACL and port 3000. |
+| Checkout returns 503 | Verify the order processing stage and `enable_checkout` flag. |
+| Order stays pending | Check dispatch timestamps and queue mapping, then use the reviewed reconciliation procedure. |
+| Orders reach DLQ | Inspect message IDs and Lambda logs, repair the cause, and redrive only the affected queue. |
+| Notification is missing | Check SNS subscription confirmation and topic permissions. Compare logs with `aws_notified_at`. |
+| CloudFront returns 502 | Check origin DNS and the ALB certificate hostname, expiry and HTTPS protocol. |
+| CloudFront S3 access returns 403 | Verify OAC, distribution ARN in the bucket policy, object key and upload. |

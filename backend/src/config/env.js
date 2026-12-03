@@ -14,7 +14,11 @@ const settings = z.object({
   JWT_SECRET: z.string().min(32),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
-  ORDER_PROCESSING_MODE: z.enum(['local', 'disabled']).default('local'),
+  ORDER_PROCESSING_MODE: z.enum(['local', 'aws', 'disabled']).default(process.env.NODE_ENV === 'production' ? 'disabled' : 'local'),
+  ORDER_QUEUE_URL: z.url().optional(),
+  ORDER_TOPIC_ARN: z.string().min(1).optional(),
+  CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false'),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(10),
   ORDER_WORKER_INTERVAL_MS: z.coerce.number().int().min(100).max(60000).default(2000),
   DB_SSL_CA_FILE: z.string().optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0)

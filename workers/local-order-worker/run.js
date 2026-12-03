@@ -10,7 +10,7 @@ export async function processNextOrder(database) {
   const result = await transaction(async (client) => {
     const { rows: [order] } = await client.query(`
       SELECT id,order_status,correlation_id,processing_attempts,processing_exhausted_at
-      FROM orders WHERE order_status='PENDING' AND processing_exhausted_at IS NULL AND next_attempt_at <= now()
+      FROM orders WHERE NOT aws_dispatch_required AND order_status='PENDING' AND processing_exhausted_at IS NULL AND next_attempt_at <= now()
       ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
     `)
     if (!order) return null

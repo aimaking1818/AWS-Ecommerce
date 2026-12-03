@@ -185,3 +185,7 @@ The local payment option is a simulated cash-on-delivery flow. Confirmed sales o
 The [VPC guide](docs/vpc-architecture.md), [Terraform guide](docs/terraform-guide.md), [RDS and S3 guide](docs/database-and-storage.md), and [IAM and secrets guide](docs/iam-and-security.md) describe the candidate infrastructure. See [Mumbai costs](docs/cost-management.md), [troubleshooting](docs/troubleshooting.md), and [interview preparation](docs/interview-preparation.md).
 
 Terraform was validated and tested with a simulated AWS provider. Deployment requires a real account-backed plan for review and separate approval. This batch ends before Phase 7.
+
+## Batch 3 — AWS application, orders and delivery
+
+The Terraform stages add private EC2 instances with Auto Scaling and a CloudFront-restricted ALB, SQS/Lambda/SNS order processing, and an HTTPS CloudFront distribution serving private S3 assets. Live deployment requires verified AWS identity, account-backed plans and explicit approval for chargeable changes. Start with the [deployment guide](docs/aws-deployment-guide.md), [order recovery procedures](docs/order-processing.md) and [verification log](docs/verification.md).

@@ -24,3 +24,20 @@ For a short portfolio demonstration, leave RDS, NAT, and unused secret container
 - [AWS S3 pricing](https://aws.amazon.com/s3/pricing/) · [Mumbai regional S3 storage rates](https://clowdey.ai/aws-bill/s3/timedstorage-bytehrs/)
 - [AWS Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/) · [Mumbai zonal NAT rate reference](https://fixedmark.com/blog/nat-gateway-hidden-costs)
 - [AWS Pricing Calculator](https://calculator.aws/) · [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
+
+## Batch 3 planning worksheet
+
+For 730 hours per month, a single-instance Mumbai lab is roughly **USD 95–130/month** before taxes, credits and substantial traffic, or about **USD 0.13–0.18/hour** as a blended budgeting estimate. This range is illustrative. Verify the selected account's current offers and regional prices before approval. This environment could not fetch the AWS regional price feed.
+
+| Cost component | Illustrative monthly allowance | Idle exposure |
+|---|---:|---|
+| One On-Demand Linux t3.micro and 16 GiB gp3 | $10–13 | Instance hours and EBS storage |
+| ALB plus two public IPv4 addresses | $25–33 | ALB hours and IPv4 hours; LCU usage adds cost |
+| One NAT gateway and Elastic IP | $37–47 | NAT gateway and public IPv4 hours; processed GB adds cost |
+| Single-AZ RDS and gp3 storage | $20–32 | Database hours, storage, snapshots and excess backups |
+| S3, CloudFront, Secrets Manager, CloudWatch | $3–5 for light synthetic usage | Storage, secrets and log retention; requests and transfers vary |
+| Lambda, SQS and SNS | Usage-based | Plan per invocation duration, queue operations and notifications |
+
+Multiply instance hours and EBS by the expected fleet size, including refresh surge. Add NAT processing, cross-AZ transfer, ALB LCU, CloudFront traffic, S3 requests, Lambda duration, SQS retries, SNS email and retained backups based on the load profile. An S3 gateway endpoint carries S3 traffic without the NAT data processing charge. A single NAT route reduces fixed costs but depends on its AZ and can add cross-AZ transfer. Compare a NAT gateway with the per-AZ hourly and per-GB cost of SSM, ssmmessages, Secrets Manager, SQS and CloudWatch Logs interface endpoints plus access to OS repositories.
+
+Use [AWS Pricing Calculator](https://calculator.aws/), [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [VPC](https://aws.amazon.com/vpc/pricing/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [CloudFront](https://aws.amazon.com/cloudfront/pricing/), [Lambda](https://aws.amazon.com/lambda/pricing/), [SQS](https://aws.amazon.com/sqs/pricing/), [SNS](https://aws.amazon.com/sns/pricing/), and [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/) for the dated estimate at review.

@@ -45,14 +45,21 @@ resource "aws_s3_bucket_policy" "https_only" {
   bucket   = each.value.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
+    Statement = concat([{
       Sid       = "RequireTLS"
       Effect    = "Deny"
       Principal = "*"
       Action    = "s3:*"
       Resource  = [each.value.arn, "${each.value.arn}/*"]
       Condition = { Bool = { "aws:SecureTransport" = "false" } }
-    }]
+      }], var.enable_cloudfront && contains(["frontend", "assets"], each.key) ? [{
+      Sid       = "ReadViaCloudFront"
+      Effect    = "Allow"
+      Principal = { Service = "cloudfront.amazonaws.com" }
+      Action    = "s3:GetObject"
+      Resource  = "${each.value.arn}/*"
+      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.web[0].arn } }
+    }] : [])
   })
   depends_on = [aws_s3_bucket_public_access_block.private]
 }

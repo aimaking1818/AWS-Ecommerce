@@ -119,3 +119,150 @@ variable "final_snapshot_suffix" {
     error_message = "Use a lowercase alphanumeric snapshot suffix of 1–20 characters."
   }
 }
+
+variable "enable_compute" {
+  type    = bool
+  default = false
+}
+
+variable "enable_order_processing" {
+  type    = bool
+  default = false
+}
+
+variable "enable_order_mapping" {
+  type    = bool
+  default = false
+}
+
+variable "enable_checkout" {
+  type    = bool
+  default = false
+}
+
+variable "enable_cloudfront" {
+  type    = bool
+  default = false
+}
+
+variable "allow_http_origin_lab" {
+  type    = bool
+  default = false
+}
+
+variable "backend_ami_id" {
+  type    = string
+  default = null
+}
+
+variable "backend_instance_type" {
+  type    = string
+  default = "t3.micro"
+}
+
+variable "release_version" {
+  type    = string
+  default = null
+}
+
+variable "backend_sha256" {
+  type    = string
+  default = null
+}
+
+variable "lambda_sha256_base64" {
+  type    = string
+  default = null
+}
+
+variable "lambda_artifact_version_id" {
+  type    = string
+  default = null
+}
+
+variable "origin_verification" {
+  type      = string
+  default   = null
+  sensitive = true
+}
+
+variable "alb_certificate_arn" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.alb_certificate_arn == null || can(regex("^arn:aws:acm:ap-south-1:", var.alb_certificate_arn))
+    error_message = "Use an ACM certificate in ap-south-1."
+  }
+}
+
+variable "alb_origin_domain" {
+  type    = string
+  default = null
+}
+
+variable "viewer_domain" {
+  type    = string
+  default = null
+}
+
+variable "viewer_certificate_arn" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.viewer_certificate_arn == null || can(regex("^arn:aws:acm:us-east-1:", var.viewer_certificate_arn))
+    error_message = "Use an ACM certificate in us-east-1."
+  }
+}
+
+variable "admin_notification_email" {
+  type      = string
+  default   = null
+  sensitive = true
+}
+
+variable "asg_min" {
+  type    = number
+  default = 1
+}
+
+variable "asg_desired" {
+  type    = number
+  default = 1
+}
+
+variable "asg_max" {
+  type    = number
+  default = 2
+}
+
+variable "asg_cpu_target" {
+  type    = number
+  default = 60
+}
+
+variable "alb_health_interval" {
+  type    = number
+  default = 30
+  validation {
+    condition     = var.alb_health_interval >= 6 && var.alb_health_interval <= 300
+    error_message = "ALB health interval must be 6–300 seconds."
+  }
+}
+
+variable "order_message_retention" {
+  type    = number
+  default = 345600
+  validation {
+    condition     = var.order_message_retention >= 60 && var.order_message_retention < 1209600
+    error_message = "Source retention must be shorter than 14 days."
+  }
+}
+
+variable "order_batch_size" {
+  type    = number
+  default = 2
+  validation {
+    condition     = var.order_batch_size >= 1 && var.order_batch_size <= 2
+    error_message = "Batch size must be 1 or 2."
+  }
+}

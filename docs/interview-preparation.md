@@ -35,3 +35,48 @@
 33. **How do you prevent using the wrong AWS account?** Verify STS identity, set the expected account ID, and use the provider's allowed account guard for the named profile.
 34. **What costs should you check first?** NAT and its Elastic IP can cost more than the small RDS instance. Then check RDS compute, storage, backups, Secrets Manager, and retained S3 versions.
 35. **What did Batch 2 verification actually cover?** CloudCommerce was exercised in Docker with real local PostgreSQL. Terraform plan tests used a simulated AWS provider, so private AWS connectivity and resource verification require the later approved deployment.
+
+## Batch 3 questions
+
+| # | Question | CloudCommerce answer |
+|---:|---|---|
+| 1 | Where are the EC2 instances? | Private application subnets in two AZs, without public IP addresses. |
+| 2 | How do you access a private instance? | SSM Session Manager uses the instance profile and outbound HTTPS. |
+| 3 | How does a new instance get the right release? | A versioned launch template downloads the Git SHA-keyed image and verifies its checksum. |
+| 4 | Why use a container and systemd together? | The image pins the runtime and systemd restarts the service after failures and reboots. |
+| 5 | What is the S3 endpoint for? | Route S3 artifact traffic privately without NAT processing. |
+| 6 | Which traffic uses NAT? | AL2023 package downloads, SSM, Secrets Manager, SQS, SNS and Logs traffic from the private tiers. |
+| 7 | What is a single NAT gateway's failure mode? | Failure of that gateway or AZ disrupts private outbound access. |
+| 8 | How do the API and Lambda authenticate to AWS? | The instance profile and Lambda execution role supply temporary credentials. |
+| 9 | Where do API database credentials live? | A scoped Secrets Manager secret for the restricted PostgreSQL role. |
+| 10 | What does the RDS CA do? | It authenticates the AWS-issued server certificate and hostname for PostgreSQL. |
+| 11 | Why separate migration and runtime credentials? | The migrator owns schema changes. Runtime grants cover only application database operations. |
+| 12 | How are simultaneous migrations avoided? | A one-time private operator operation with a PostgreSQL advisory lock. |
+| 13 | What is the role of the ALB? | It forwards verified origin requests only to eligible instance targets. |
+| 14 | How is the ALB protected? | CloudFront's managed origin-facing prefix list and a secret listener condition. |
+| 15 | How do liveness and readiness differ? | Liveness probes the HTTP process. Readiness probes database access and schema availability. |
+| 16 | What happens when a target is deregistered? | The target group allows existing connections to drain for up to 30 seconds. |
+| 17 | What does the ASG do on instance failure? | ELB health checks feed replacement after the bootstrap grace period. |
+| 18 | How does CPU scaling work? | The target-tracking policy aims for 60% average CPU within the ASG's capacity bounds. |
+| 19 | Is development mode highly available? | Development starts with one instance, a single NAT gateway and single-AZ RDS. |
+| 20 | How is an application release rolled back? | Restore the previous immutable release and launch template after checking schema compatibility. |
+| 21 | Why use SQS between checkout and processing? | It buffers bursts and decouples the API commit from inventory work. |
+| 22 | Is the standard queue exactly once? | Standard SQS may deliver messages more than once. The database transaction makes the business operation idempotent. |
+| 23 | What prevents duplicate orders? | Customer-scoped idempotency keys and an atomic checkout transaction. |
+| 24 | What prevents double inventory deduction? | The worker locks the order and bypasses stock changes when its status is already terminal. |
+| 25 | What prevents concurrent overselling? | Inventory rows are locked in a consistent order and stock deductions are guarded inside the transaction. |
+| 26 | How does SQS retry an infrastructure failure? | The failed record becomes visible after its visibility timeout and redrives to the DLQ at the receive limit. |
+| 27 | Why configure partial batch responses? | Successful records can be removed without reprocessing the whole batch. |
+| 28 | Why is visibility longer than Lambda timeout? | It accommodates invocation, batching and throttling before another delivery. |
+| 29 | How is a dropped publish recovered? | The order retains dispatch intent. Reconciliation retries definitive failures and an operator reviews uncertain claims. |
+| 30 | How is processing after a database commit distinguished from notification delivery? | SNS runs after commit. A later retry sees the terminal order and attempts only the outstanding notification. |
+| 31 | Why limit Lambda concurrency? | It bounds simultaneous database access while preserving capacity for the API. |
+| 32 | What belongs in the queue or notification? | Identifiers, timestamps, event type or terminal status. The application keeps personal data in RDS. |
+| 33 | How does SNS email activation work? | An authorized administrator confirms the subscription before receiving emails. |
+| 34 | Why keep the frontend and product buckets private? | OAC authorizes the specific CloudFront distribution without granting public S3 access. |
+| 35 | How does CloudFront handle a React deep link? | A viewer-request function rewrites extensionless paths on the static behavior. |
+| 36 | Why disable API caching? | Authenticated and personalized responses must be fetched for each request. |
+| 37 | How do API errors survive CloudFront? | The API behavior goes to the ALB without a global error-to-index rewrite. |
+| 38 | Which ACM regions matter? | A custom CloudFront viewer certificate belongs in us-east-1 and the Mumbai ALB certificate in ap-south-1. |
+| 39 | What still bills after synthetic traffic stops? | EC2, EBS, ALB, NAT, public IPs, RDS, retained storage and secrets can accrue idle costs. |
+| 40 | Why do mocked plans precede live deployment? | They verify declared configuration. The account-backed plan and live tests verify permissions, availability and actual service behavior. |

@@ -5,7 +5,7 @@ import { lockCart } from './cart.js'
 
 const orderFields = 'id,total_amount,order_status,payment_status,shipping_address,created_at,updated_at,processing_exhausted_at'
 
-export async function createOrder(userId, key, shippingAddress) {
+export async function createOrder(userId, key, shippingAddress, awsDispatch = false) {
   return transaction(async (client) => {
     await lockCart(client, userId)
     const { rows: [prior] } = await client.query(`
@@ -35,9 +35,9 @@ export async function createOrder(userId, key, shippingAddress) {
     if (!cart.available) throw new HttpError(409, 'One or more items are unavailable. Review your shopping bag.')
     const correlationId = randomUUID()
     const { rows: [order] } = await client.query(`
-      INSERT INTO orders (user_id,total_amount,shipping_address,idempotency_key,correlation_id)
-      VALUES ($1,$2,$3,$4,$5) RETURNING ${orderFields}
-    `, [userId, cart.total, shippingAddress, key, correlationId])
+      INSERT INTO orders (user_id,total_amount,shipping_address,idempotency_key,correlation_id,aws_dispatch_required)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${orderFields}
+    `, [userId, cart.total, shippingAddress, key, correlationId, awsDispatch])
     await client.query(`
       INSERT INTO order_items (order_id,product_id,product_name,quantity,unit_price)
       SELECT $1,product_id,product_name,quantity,unit_price

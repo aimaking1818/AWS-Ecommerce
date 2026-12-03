@@ -48,3 +48,13 @@ resource "aws_vpc_security_group_egress_rule" "https" {
   to_port           = 443
   description       = "AWS HTTPS service traffic over configured private routes"
 }
+
+resource "aws_vpc_security_group_ingress_rule" "cloudfront_origin" {
+  count             = var.enable_compute && (!local.http_origin || (var.enable_cloudfront && var.allow_http_origin_lab)) ? 1 : 0
+  security_group_id = aws_security_group.tier["alb"].id
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront_origins[0].id
+  ip_protocol       = "tcp"
+  from_port         = local.origin_port
+  to_port           = local.origin_port
+  description       = "CloudFront origin-facing network"
+}

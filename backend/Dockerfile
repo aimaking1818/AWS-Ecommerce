@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=npm_ca \
     mkdir -p /runtime/backend /runtime/scripts && \
     cp -r node_modules package.json database shared workers /runtime/ && \
     cp -r backend/package.json backend/src /runtime/backend/ && \
-    cp scripts/db.js /runtime/scripts/ && chmod -R a+rX /runtime
+    cp -r scripts/db.js scripts/aws /runtime/scripts/ && chmod -R a+rX /runtime
 
 FROM node:24-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000

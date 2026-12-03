@@ -11,3 +11,22 @@ enable_s3_gateway_endpoint = true
 enable_storage_and_iam     = false
 enable_application_secrets = false
 enable_rds                 = false
+
+# Batch 3 is opt-in. Enable each stage in a separately reviewed plan.
+enable_compute          = false
+enable_order_processing = false
+enable_order_mapping    = false
+enable_checkout         = false
+enable_cloudfront       = false
+allow_http_origin_lab   = false
+
+# backend_ami_id            = "ami-..."
+# release_version           = "<40-character Git SHA>"
+# backend_sha256            = "<hex SHA-256 from release.txt>"
+# lambda_sha256_base64      = "<base64 SHA-256 from release.txt>"
+# lambda_artifact_version_id = "<S3 VersionId for orders.zip>"
+# alb_origin_domain         = "origin.example.com"
+# alb_certificate_arn       = "arn:aws:acm:ap-south-1:..."
+# viewer_domain             = "shop.example.com"
+# viewer_certificate_arn    = "arn:aws:acm:us-east-1:..."
+# Pass origin verification and any approved notification endpoint via protected input.

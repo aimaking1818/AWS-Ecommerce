@@ -19,7 +19,9 @@ app.get('/ready', async (req, res) => {
       SELECT to_regclass('users') IS NOT NULL AND to_regclass('products') IS NOT NULL
         AND to_regclass('orders') IS NOT NULL AND to_regclass('inventory') IS NOT NULL
         AND to_regclass('order_items') IS NOT NULL AND to_regclass('cart_items') IS NOT NULL
-        AND to_regclass('categories') IS NOT NULL AS migrated
+        AND to_regclass('categories') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='orders' AND column_name='aws_dispatch_required') AS migrated
     `)
     if (!state.migrated) return res.status(503).json({ status: 'unavailable' })
     res.json({ status: 'ready' })

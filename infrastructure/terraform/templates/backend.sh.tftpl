@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+dnf install -y docker
+systemctl enable --now docker amazon-ssm-agent
+install -d -m 0755 /opt/cloudcommerce
+cd /opt/cloudcommerce
+aws s3 cp 's3://${bucket}/releases/${release}/backend.tar.gz' backend.tar.gz --region '${region}'
+echo '${checksum}  backend.tar.gz' | sha256sum --check -
+docker load --input backend.tar.gz
+rm backend.tar.gz
+
+cat > runtime.env <<'ENV'
+AWS_REGION=${region}
+DB_HOST=${database}
+DB_NAME=cloudcommerce
+DB_SSL_CA_FILE=/app/rds-ca.pem
+DATABASE_SECRET_ARN=${db_secret}
+JWT_SECRET_ARN=${jwt_secret}
+TRUST_PROXY_HOPS=2
+ORDER_PROCESSING_MODE=${order_mode}
+ORDER_QUEUE_URL=${queue_url}
+CHECKOUT_ENABLED=${checkout}
+ENV
+# Remove the optional queue variable during the compute-only stage.
+sed -i '/^ORDER_QUEUE_URL=$/d' runtime.env
+cat > /etc/systemd/system/cloudcommerce.service <<'UNIT'
+[Unit]
+Description=CloudCommerce API
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f cloudcommerce
+ExecStart=/usr/bin/docker run --name cloudcommerce --network host --env-file /opt/cloudcommerce/runtime.env --log-driver awslogs --log-opt awslogs-region=${region} --log-opt awslogs-group=${log_group} --log-opt tag={{.Name}}-{{.FullID}} cloudcommerce-backend:${release} node backend/src/aws/start.js
+ExecStop=/usr/bin/docker stop -t 25 cloudcommerce
+TimeoutStopSec=35
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now cloudcommerce

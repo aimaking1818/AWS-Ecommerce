@@ -1,6 +1,8 @@
+import { dispatchOrder } from '../aws/dispatch.js'
+import { env } from '../config/env.js'
 import { z } from 'zod'
 import { HttpError, idSchema, sign, validate } from '../middleware/http.js'
-import { log } from '../config/logger.js'
+import { errorCode, log } from '../config/logger.js'
 import * as auth from '../services/auth.js'
 import * as products from '../services/products.js'
 import * as cart from '../services/cart.js'
@@ -68,6 +70,10 @@ export async function deleteCart(req, res) {
   res.json({ removed: true })
 }
 export async function checkout(req, res) {
+  const aws = env.ORDER_PROCESSING_MODE === 'aws'
+  if (env.ORDER_PROCESSING_MODE === 'disabled' || (aws && (env.CHECKOUT_ENABLED !== 'true' || !env.ORDER_QUEUE_URL))) {
+    throw new HttpError(503, 'Checkout is temporarily unavailable.')
+  }
   const input = validate(z.object({
     shippingAddress: shippingAddress.optional(),
     idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/).optional()
@@ -75,8 +81,15 @@ export async function checkout(req, res) {
   const header = req.get('Idempotency-Key')
   if (header && input.idempotencyKey && header !== input.idempotencyKey) throw new HttpError(400, 'Checkout keys must match.')
   const key = validate(z.object({ idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }), { idempotencyKey: header || input.idempotencyKey }).idempotencyKey
-  const { order, created, correlationId } = await orders.createOrder(req.user.id, key, input.shippingAddress)
+  const { order, created, correlationId } = await orders.createOrder(req.user.id, key, input.shippingAddress, aws)
   if (created) log('info', 'order.created', { requestId: req.requestId, orderId: order.id, correlationId })
+  if (aws) {
+    try {
+      await dispatchOrder(order.id)
+    } catch (error) {
+      log('warn', 'order.dispatch_pending', { orderId: order.id, code: errorCode(error) })
+    }
+  }
   res.status(created ? 201 : 200).json({ order })
 }
 export async function orderList(req, res) { res.json({ orders: await orders.listOrders(req.user.id) }) }
