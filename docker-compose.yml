@@ -1,0 +1,108 @@
+name: cloudcommerce
+
+x-backend-image: &backend-image
+  image: cloudcommerce-backend:local
+  pull_policy: never
+
+x-backend-env: &backend-env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: ${DB_NAME:-cloudcommerce}
+  DB_USER: ${DB_USER:-cloudcommerce}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+  ORDER_WORKER_INTERVAL_MS: ${ORDER_WORKER_INTERVAL_MS:-2000}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-cloudcommerce}
+      POSTGRES_USER: ${DB_USER:-cloudcommerce}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    <<: *backend-image
+    environment:
+      <<: *backend-env
+      ADMIN_NAME: ${ADMIN_NAME:-CloudCommerce Admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: ["sh", "-ec", "node scripts/db.js migrate && node scripts/db.js seed"]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  backend:
+    <<: *backend-image
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "3000"
+      TRUST_PROXY_HOPS: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [web, data]
+
+  order-worker:
+    <<: *backend-image
+    init: true
+    restart: unless-stopped
+    command: ["node", "workers/local-order-worker/index.js"]
+    environment:
+      <<: *backend-env
+      ORDER_PROCESSING_MODE: local
+    healthcheck:
+      test: ["CMD", "node", "--input-type=module", "-e", "import {pool} from './backend/src/database/db.js'; try { await pool.query('SELECT id FROM orders LIMIT 0'); } catch { process.exitCode = 1; } finally { await pool.end(); }"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [data]
+
+  frontend:
+    image: cloudcommerce-frontend:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [web]
+
+networks:
+  web:
+  data:
+    internal: true
+
+volumes:
+  postgres-data:

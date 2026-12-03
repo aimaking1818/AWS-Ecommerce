@@ -1,0 +1,6 @@
+{
+  "name":"@cloudcommerce/frontend","private":true,"type":"module",
+  "scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},
+  "dependencies":{"react":"^19.2.0","react-dom":"^19.2.0","react-router-dom":"^7.9.6","lucide-react":"^0.468.0","recharts":"^3.5.0"},
+  "devDependencies":{"vite":"^7.2.2","@vitejs/plugin-react":"^5.1.0","tailwindcss":"^4.1.17","@tailwindcss/vite":"^4.1.17"}
+}

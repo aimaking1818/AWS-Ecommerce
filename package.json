@@ -1,0 +1,25 @@
+{
+  "name": "cloudcommerce",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web,worker \"npm run api\" \"npm run web\" \"npm run worker\"",
+    "api": "node backend/src/server.js",
+    "web": "npm run dev -w frontend",
+    "worker": "node workers/local-order-worker/index.js",
+    "build": "npm run build -w frontend",
+    "db:migrate": "node scripts/db.js migrate",
+    "db:seed": "node scripts/db.js seed",
+    "test": "node --test backend/tests/*.test.js"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

@@ -1,0 +1,13 @@
+# Replace with the account returned by your approved AWS CLI profile.
+expected_account_id = "REPLACE_WITH_12_DIGITS"
+aws_region          = "ap-south-1"
+aws_profile         = "cloudcommerce"
+
+# Initial network-only review.
+enable_nat_gateway         = false
+enable_s3_gateway_endpoint = true
+
+# Opt in only for the applicable approved Phase 6 plan.
+enable_storage_and_iam     = false
+enable_application_secrets = false
+enable_rds                 = false

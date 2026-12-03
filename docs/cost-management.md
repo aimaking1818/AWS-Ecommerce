@@ -1,0 +1,26 @@
+# Mumbai cost estimates
+
+Planning estimate for Mumbai (`ap-south-1`), reviewed 3 December 2026. Figures are in USD before tax, credits, and data transfer. Monthly calculations use 730 hours. The AWS pricing pages describe the billable dimensions. The regional RDS, S3 and NAT figures below come from published AWS Price List data as reproduced in the linked references. Direct retrieval of the regional price-list file was unavailable in the workspace. Confirm these rates and any account-specific terms in AWS Pricing Calculator when reviewing an authenticated plan.
+
+| Component | Basis | 730-hour example |
+|---|---|---:|
+| VPC, subnets, route tables, security groups, Internet Gateway, S3 gateway endpoint, and IAM roles | No separate recurring resource charge in this configuration | $0.00 |
+| Single-AZ RDS PostgreSQL `db.t4g.micro` | $0.021 per running hour | $15.33 |
+| RDS gp3 | 20 GiB × approximately $0.131/GiB-month | $2.62 |
+| RDS backups and snapshots | Approx. $0.095/GiB-month for billable usage beyond the applicable backup allowance | $0.95 for 10 additional billable GiB |
+| S3 Standard | Approx. $0.025/GB-month plus requests. Budget about $0.005 per 1,000 writes and $0.0004 per 1,000 reads. | $0.034 for 1 GB stored, 1,000 writes, and 10,000 reads |
+| Secrets Manager | $0.40 per secret-month and $0.05 per 10,000 API calls | $1.20 for the two app secrets and an RDS-managed master secret, before requests |
+| Optional zonal NAT Gateway | $0.056/hour and $0.056/GB processed | $40.88 before traffic |
+| One optional Elastic IP | $0.005/hour while allocated, including an in-use address | $3.65 |
+
+- **Network-only default.** NAT and the Elastic IP are disabled. The Phase 5 configuration has about **$0 in recurring resource fees** under these assumptions.
+- **Phase 6 with RDS and no NAT.** About **$19.18/month** or **$0.026/hour equivalent** including the stated small S3 scenario. RDS runs at $0.021/hour. Storage and secrets accrue separately.
+- **Phase 6 with NAT.** About **$63.71/month** or **$0.087/hour equivalent** at the same RDS and S3 usage, before NAT traffic, excess backups, and cross-AZ or internet transfer.
+
+For a short portfolio demonstration, leave RDS, NAT, and unused secret containers disabled until the corresponding run. Keep the S3 gateway endpoint enabled to avoid sending regional S3 traffic through NAT. A stopped RDS instance continues to accrue storage and backup costs and can restart automatically after seven days. Retained S3 object versions, backups, snapshots, and Elastic IPs can generate charges while the application is idle. Review the account's Budget actual and forecast alerts in advance. Budgets alerts are notifications, not a universal spending cap. Review cleanup against the resources actually in state and verify the remaining retained data and addresses.
+
+- [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/) · [AWS S3 gateway endpoint documentation](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html)
+- [AWS RDS PostgreSQL pricing](https://aws.amazon.com/rds/postgresql/pricing/) · [Mumbai RDS regional rate references](https://wowsql.com/blog/aws-rds-mumbai-vs-baas)
+- [AWS S3 pricing](https://aws.amazon.com/s3/pricing/) · [Mumbai regional S3 storage rates](https://clowdey.ai/aws-bill/s3/timedstorage-bytehrs/)
+- [AWS Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/) · [Mumbai zonal NAT rate reference](https://fixedmark.com/blog/nat-gateway-hidden-costs)
+- [AWS Pricing Calculator](https://calculator.aws/) · [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
