@@ -42,7 +42,7 @@ jobs:
           // Only report trust-policy claims and never the token.
           const { iss, aud, sub, ref } = claims
           const identity = JSON.stringify({ iss, aud, sub, ref })
-          console.log(identity)
+          console.log(`::notice title=OIDC trust claims::${identity}`)
           const { appendFileSync } = await import('node:fs')
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'OIDC identity: `' + identity + '`\n')
           JS
