@@ -15,6 +15,7 @@ jobs:
       id-token: write
     env:
       EXPECTED_AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_DEPLOY_ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
 
     steps:
       - name: Check account configuration
@@ -23,11 +24,35 @@ jobs:
           [[ "$EXPECTED_AWS_ACCOUNT" =~ ^[0-9]{12}$ ]] ||
             { echo "Set the AWS_ACCOUNT_ID environment variable on GitHub."; exit 1; }
 
+          [[ "$AWS_DEPLOY_ROLE" == "arn:aws:iam::$EXPECTED_AWS_ACCOUNT:role/cloudcommerce-dev-github-deploy" ]] ||
+            { echo "Check the AWS_DEPLOY_ROLE_ARN environment variable on GitHub."; exit 1; }
+
+      - name: Show the GitHub identity used for the AWS trust policy
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
+          url.searchParams.set('audience', 'sts.amazonaws.com')
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+          })
+          if (!response.ok) throw new Error(`GitHub identity request failed (${response.status})`)
+          const { value } = await response.json()
+          const claims = JSON.parse(Buffer.from(value.split('.')[1], 'base64url').toString('utf8'))
+          // Only report trust-policy claims and never the token.
+          const { iss, aud, sub, ref } = claims
+          const identity = JSON.stringify({ iss, aud, sub, ref })
+          console.log(identity)
+          const { appendFileSync } = await import('node:fs')
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'OIDC identity: `' + identity + '`\n')
+          JS
+
       - name: Assume the deployment role with read-only test credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-region: ap-south-1
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE }}
+          retry-max-attempts: 2
           role-duration-seconds: 900
           role-session-name: cloudcommerce-oidc-check-${{ github.run_id }}
           inline-session-policy: |
