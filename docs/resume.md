@@ -4,15 +4,15 @@
 
 ## Short version
 
-- Implemented Terraform for a three-tier AWS e-commerce lab with private networking, EC2 Auto Scaling, an application load balancer, RDS PostgreSQL and CloudFront.
-- Built SQS/Lambda order processing, CloudWatch and SNS alert configuration, and GitHub Actions release workflows. Validated infrastructure with mocked plans and tested order idempotency against PostgreSQL.
+- Deployed a three-tier AWS e-commerce lab with Terraform, private EC2 and RDS PostgreSQL, an Application Load Balancer, CloudFront and private S3 origins.
+- Verified SQS and Lambda order processing, including one inventory deduction on duplicate delivery. Deployed the frontend through GitHub OIDC and verified rollback and restoration.
 
 ## Standard version
 
 - Designed a two-AZ VPC with public load-balancer subnets, private application and database subnets, scoped security groups and SSM access.
-- Implemented private EC2 and RDS deployment configuration, versioned build artifacts, and HTTPS CloudFront routing to private S3 buckets and the API origin.
+- Deployed private EC2 and RDS, versioned build artifacts, and an HTTPS CloudFront viewer endpoint for the storefront and API.
 - Integrated SQS, Lambda and SNS with PostgreSQL checkout, durable dispatch state, atomic inventory updates and duplicate-delivery handling.
-- Added GitHub Actions CI and OIDC deployment workflows, CloudWatch alarms, and rollback runbooks. Verified local tests and mocked plans. Live AWS exercises await provisioning approval.
+- Verified GitHub Actions CI, OIDC frontend deployment and rollback. Configured 18 CloudWatch alarms and a dashboard, and documented recovery procedures.
 
 ## Detailed description
 

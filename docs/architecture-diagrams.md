@@ -1,6 +1,6 @@
 # Architecture diagrams
 
-The diagrams describe Terraform configuration and the local development stack. AWS deployment is awaiting approval.
+The diagrams describe the deployed AWS demo and its local development stack. GitHub has verified frontend deployments. Infrastructure state is held in CloudShell, and S3 state migration and the live EC2, queue and RDS recovery exercises are awaiting approval. [Completion report](completion-report.md)
 
 | View | Diagram |
 |---|---|
@@ -49,7 +49,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  Edge[CloudFront origin traffic] -->|Approved prefix and header| ALB[Public ALB]
+  Edge[CloudFront origin traffic] -->|Restricted HTTP, approved prefix and header| ALB[Public ALB]
   ALB -->|App SG, port 3000| EC2[Private API]
   EC2 -->|TLS, port 5432| RDS[(Private RDS)]
   EC2 -->|Artifact traffic| Endpoint[S3 gateway endpoint]
@@ -79,7 +79,8 @@ flowchart LR
   Plan --> Review[Cost and change review]
   Review --> Apply[Operator-approved apply]
   Apply --> AWS
-  Apply --> State[Protected state and locking after approved migration]
+  Apply --> State[Protected CloudShell state and backups]
+  State -.-> Remote[Optional S3 state and locking pending approval]
 ```
 
 ## Failure and recovery

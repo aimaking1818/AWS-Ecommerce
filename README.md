@@ -4,6 +4,27 @@ CloudCommerce is an electronics storefront and order-processing demo for AWS Clo
 
 The application offers 32 demonstration products across seven categories, database-backed customer accounts and carts, simulated cash-on-delivery checkout, and live order tracking. Administrators maintain products and inventory, monitor order outcomes, and view sales from PostgreSQL.
 
+The Mumbai AWS demo verified the storefront, customer registration and cart, and private order processing. Live checkout is disabled. Docker Compose supports the complete synthetic checkout and administrator walkthrough. GitHub Actions deployed the frontend through AWS OIDC, and the archived release rollback and restoration passed. [Completion report](docs/completion-report.md)
+
+## AWS architecture
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS| CloudFront
+  CloudFront -->|Origin access control| Web[Private S3 storefront and assets]
+  CloudFront -->|API requests, restricted HTTP origin in demo| ALB[Application Load Balancer]
+  ALB --> EC2[Private EC2 Auto Scaling group]
+  EC2 -->|TLS| RDS[(Private PostgreSQL)]
+  EC2 --> SQS[Order queue]
+  SQS --> Lambda[Order processor]
+  SQS --> DLQ[Dead-letter queue]
+  Lambda -->|TLS| RDS
+  Lambda --> SNS[Order notifications]
+  GitHub[GitHub Actions] -->|OIDC| Releases[Versioned releases in S3]
+  EC2 --> CW[CloudWatch]
+  Lambda --> CW
+```
+
 ## Local architecture
 
 ```mermaid
@@ -182,11 +203,9 @@ The local payment option is a simulated cash-on-delivery flow. Confirmed sales o
 
 ## AWS Batch 2
 
-The [VPC guide](docs/vpc-architecture.md), [Terraform guide](docs/terraform-guide.md), [RDS and S3 guide](docs/database-and-storage.md), and [IAM and secrets guide](docs/iam-and-security.md) describe the candidate infrastructure. See [Mumbai costs](docs/cost-management.md), [troubleshooting](docs/troubleshooting.md), and [interview preparation](docs/interview-preparation.md).
+The [VPC guide](docs/vpc-architecture.md), [Terraform guide](docs/terraform-guide.md), [RDS and S3 guide](docs/database-and-storage.md), and [IAM and secrets guide](docs/iam-and-security.md) describe the networking and data tiers. Plan future changes against the approved account and the current state. Review the [Mumbai cost worksheet](docs/cost-management.md) before applying.
 
-Terraform was validated and tested with a simulated AWS provider. Deployment requires a real account-backed plan for review and separate approval. This batch ends before Phase 7.
-
-## Batch 3 — AWS application, orders and delivery
+## AWS application, orders and delivery
 
 The Terraform stages add private EC2 instances with Auto Scaling and a CloudFront-restricted ALB, SQS/Lambda/SNS order processing, and an HTTPS CloudFront distribution serving private S3 assets. Live deployment requires verified AWS identity, account-backed plans and explicit approval for chargeable changes. Start with the [deployment guide](docs/aws-deployment-guide.md), [order recovery procedures](docs/order-processing.md) and [verification log](docs/verification.md).
 
@@ -195,13 +214,13 @@ The Terraform stages add private EC2 instances with Auto Scaling and a CloudFron
 CloudCommerce uses React/Vite, Express, PostgreSQL, Docker Compose, Terraform and GitHub Actions. The AWS design routes HTTPS from CloudFront to private S3 content and an ALB-protected, private EC2 Auto Scaling fleet. Orders use RDS, SQS, Lambda and SNS. CloudWatch dashboards, alarms and AWS Budgets are opt-in.
 
 - [Complete architecture and diagram index](docs/architecture-diagrams.md)
-- [AWS deployment and cleanup](docs/aws-deployment-guide.md)
+- [AWS deployment](docs/aws-deployment-guide.md) and [cleanup](docs/cleanup-guide.md)
 - [CI/CD, OIDC and rollback](docs/ci-cd.md)
 - [Operational monitoring](docs/monitoring.md) and [security review](docs/security-review.md)
 - [Test report](docs/test-report.md), [recovery exercises](docs/recovery.md) and [cost worksheet](docs/cost-management.md)
 - [Interview preparation](docs/interview-preparation.md) and [resume variants](docs/resume.md)
 
-The app and infrastructure configuration have local test evidence. Live AWS deployment, CloudWatch screenshots, AWS billing and recovery measurements require a provisioned environment. Multi-AZ application subnets alone do not provide high availability with a one-instance fleet, one NAT gateway and single-AZ RDS. Potential future work includes measured multi-AZ recovery, tighter deployment-role separation and a capacity-driven decision about RDS Proxy.
+The [test report](docs/test-report.md) records the live and local evidence. The demo uses one active backend target, one NAT gateway and single-AZ RDS. Live load, an EC2 failure exercise, an RDS restore and actual AWS billing remain unverified. Future work includes end-to-origin HTTPS, measured recovery and tighter deployment-role separation.
 
 ### Local application screenshots
 

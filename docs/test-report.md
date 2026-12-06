@@ -1,6 +1,26 @@
 # Batch 4 test report
 
-Executed 3 December 2026 in the CloudCommerce local workspace. Local data was synthetic. AWS controls were checked against Terraform configuration and mocked providers.
+## Live AWS verification
+
+Recorded for the `ap-south-1` demo on 6 December 2026. The live demo uses synthetic data.
+
+| Area | Expected result | Actual result and evidence |
+|---|---|---|
+| Storefront baseline | The homepage, product detail deep link and catalogue API respond successfully | **Verified.** CloudShell returned HTTP 200 for `/`, `/products/1` and `/api/products`. |
+| Customer journey | A demo customer can register, sign in and update the cart | **Verified.** The operator confirmed the browser flow. Checkout is disabled on the live demo. |
+| Private backend | The API is ready and the ALB target is healthy | **Verified.** The EC2 health check returned `ready`, the catalogue request succeeded and the ALB reported the target as `healthy`. |
+| RDS backup availability | The encrypted private database is available and exposes a point-in-time recovery timestamp | **Verified.** RDS reported `available`, `PubliclyAccessible=false`, `StorageEncrypted=true`, three days of retention and a latest restorable time of 6 December 2026 at 12:36:14 UTC. A live restore was not performed. |
+| Order processing | An order reaches the worker through SQS and duplicate delivery deducts stock only once | **Verified.** The direct Lambda test invoked the worker twice and confirmed one stock deduction. The queued smoke test confirmed `backend → SQS → Lambda → PostgreSQL`, with an SNS publish recorded. |
+| GitHub Actions | CI passes and GitHub assumes the AWS deployment role using OIDC | **Verified.** [Application CI](https://github.com/aimaking1818/AWS-Ecommerce/actions/runs/47648291116) and [AWS sign-in](https://github.com/aimaking1818/AWS-Ecommerce/actions/runs/47645908308) succeeded. |
+| Frontend deployment | A GitHub release publishes to S3, refreshes CloudFront and passes the live checks | **Verified.** The initial run uploaded the files and failed invalidation because a distribution ID included a leading tab. The workflow now normalizes and validates the ID before upload. The [replacement run](https://github.com/aimaking1818/AWS-Ecommerce/actions/runs/47648304776) succeeded in 2 minutes 18 seconds from creation to completion, including CI. |
+| Frontend rollback | An archived release can be republished, checked and switched back to the current release | **Verified.** CloudShell reported distinct S3 index versions after rollback and restoration. The product page and catalogue API passed after both publishes. The two archives use the same storefront source. Rollback duration was not recorded. |
+| CloudWatch | The dashboard and alarm configuration are present | **Verified.** Phase 10 created the infrastructure dashboard and reported 18 alarms. Alert delivery and budget notifications have not been tested. |
+| Live recovery and load | Measure live capacity, failure recovery, DLQ behavior and RDS recovery | **Not tested.** Live load, EC2 failure, ASG scaling, live retry and DLQ redrive, and a separate RDS recovery exercise require their approved test scopes. |
+| Backend and Lambda GitHub deployments | GitHub promotes the backend release and Lambda package successfully | **Not tested through GitHub Actions.** Both components were deployed and tested in AWS during the earlier infrastructure phases. |
+
+## Local verification
+
+Executed 3 December 2026 in the CloudCommerce local workspace. Local data was synthetic. AWS controls were checked against Terraform configuration and mocked providers at the time of this run.
 
 | Area | Expected result | Actual result and evidence |
 |---|---|---|
@@ -27,4 +47,4 @@ Each run lasted ten seconds against loopback and mixed health, catalogue and pro
 | 25 | 50 | 0 | 4.23 ms | 66.75 ms |
 | 50 | 50 | 0 | 3.88 ms | 25.08 ms |
 
-The initial browser run had stale UI selectors from an earlier build. Evidence was captured using selectors matching the current interface. The project has no verified public website URL, deployed release identifiers or live AWS billing report.
+The initial browser run used selectors from an earlier build. The screenshots were captured after updating the selectors to match the current interface. Live AWS billing remains unverified.
